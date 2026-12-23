@@ -29,6 +29,8 @@ After a command or file, olifant compares each query with its earlier runs:
 olifant: run 12 took 85 ms; last time 2.31 s (run 9, 2026-12-22 16:40), best of 3 earlier: 1.90 s
 ```
 
+It adds `different values` after the date when the earlier run had other literals, such as another `OFFSET`.
+
 Look at the history:
 
 ```sh
@@ -37,6 +39,10 @@ olifant history 12             # every run of the same query as run 12
 olifant search orders index    # runs whose SQL or note has all these words
 olifant show 12                # the SQL and plan of run 12
 ```
+
+`olifant history 12` has a `VALUES` column that says whether each run had the `same` values as run 12 or they
+`differ`. The lists leave out psql's own `pg_catalog` queries and any `SET` of `statement_timeout` or
+`default_transaction_read_only = on`, which olifant already sets. Add `--all` to see them.
 
 | Option | Meaning |
 | --- | --- |
@@ -58,6 +64,8 @@ olifant show 12                # the SQL and plan of run 12
 ## What is saved
 
 - olifant saves the SQL with literals replaced by `?` and comments removed. Both can hold customer data.
+- It saves a 32-bit hash of the literals, to tell runs with different values apart. Someone with the history
+  file could use it to check a guess at the values.
 - It saves the plan of an `EXPLAIN` with the same masking, in the text and JSON formats only.
 - It saves the time the client waited, the server's execution time from `EXPLAIN ANALYZE`, and the row count.
 - It saves the error code. It drops the message for data errors, raised exceptions and syntax errors, because
@@ -98,10 +106,12 @@ Before tuning a query, run `olifant search <words>` and `olifant history <id>` t
 Add `--note` to every run. olifant masks the values, so the note is the only record of them. Put in it the
 org or tenant, any other value that changes the result, and what you changed since the last attempt, such as
 `--note "org 1234, 30 days, after index on created_at"`.
+Don't `SET statement_timeout` or `default_transaction_read_only`. olifant sets both; use `--timeout` to change one.
 ```
 
 Search matches notes, so `olifant search "org 1234"` finds the runs for one org. olifant compares runs with
-different values as the same query, so check the note of the earlier run before you trust the comparison.
+different values as the same query and says so, so check the note of the earlier run before you trust the
+comparison.
 
 `olifant psql` also refuses to run without a note when Claude Code started it, which covers scripts.
 

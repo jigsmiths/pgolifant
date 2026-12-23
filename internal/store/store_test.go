@@ -41,6 +41,7 @@ func TestSaveAndGet(t *testing.T) {
 		Fingerprint: "f", Kind: mask.Analyze, SQL: "select ?", KeepsValues: true, ReadOnly: true, Catalog: true,
 		DurationMS: 1.5, ExecutionMS: sql.NullFloat64{Float64: 1.25, Valid: true}, Rows: sql.NullInt64{Int64: 3, Valid: true},
 		Plan: "Result", ErrorCode: "42P01", ErrorMessage: "no table", Note: "try",
+		ValuesHash: sql.NullString{String: "v", Valid: true},
 	})
 	got, err := s.Get(context.Background(), want.ID)
 	if err != nil || got != want {

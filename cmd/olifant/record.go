@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -79,7 +80,8 @@ func toRun(template store.Run, s pgwire.Batch) store.Run {
 	run.DurationMS = float64(s.Duration.Microseconds()) / 1000
 	run.Rows = sql.NullInt64{Int64: s.Rows, Valid: s.HasRows}
 	run.Fingerprint, run.Kind = mask.Fingerprint(s.SQL)
-	run.Catalog = strings.Contains(s.SQL, "pg_catalog.")
+	run.ValuesHash = sql.NullString{String: mask.ValuesHash(s.SQL), Valid: true}
+	run.Catalog = strings.Contains(s.SQL, "pg_catalog.") || repeatsSessionOption.MatchString(s.SQL)
 	run.ErrorCode, run.ErrorMessage = s.ErrorCode, s.ErrorMessage
 	if s.Interrupted && s.ErrorCode == "" {
 		run.ErrorMessage = interrupted
@@ -106,6 +108,11 @@ func toRun(template store.Run, s pgwire.Batch) store.Run {
 	return run
 }
 
+var repeatsSessionOption = regexp.MustCompile(`(?i)^\s*set\s+(?:session\s+)?(?:` +
+	`statement_timeout\s*(?:=|\s+to\s)[^;]*|` +
+	`default_transaction_read_only\s*(?:=|\s+to\s)\s*'?(?:on|true|1)'?` +
+	`)\s*;?\s*$`)
+
 // quotesValues reports whether PostgreSQL puts values from the query or the data in this error's message.
 func quotesValues(code string) bool {
 	const syntaxError = "42601"
@@ -125,8 +132,12 @@ func (r *recorder) summarize(ctx context.Context, out io.Writer) {
 		if c.Count == 0 {
 			continue
 		}
-		_, _ = fmt.Fprintf(out, "olifant: run %d took %s; last time %s (run %d, %s), best of %d earlier: %s\n",
-			run.ID, formatMS(run.TimeMS()), formatMS(c.Last.TimeMS()), c.Last.ID, formatTime(c.Last.StartedAt),
+		values := ""
+		if compareValues(run, c.Last) == valuesDiffer {
+			values = ", different values"
+		}
+		_, _ = fmt.Fprintf(out, "olifant: run %d took %s; last time %s (run %d, %s%s), best of %d earlier: %s\n",
+			run.ID, formatMS(run.TimeMS()), formatMS(c.Last.TimeMS()), c.Last.ID, formatTime(c.Last.StartedAt), values,
 			c.Count, formatMS(c.BestMS))
 	}
 }

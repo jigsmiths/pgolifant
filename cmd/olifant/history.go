@@ -21,7 +21,7 @@ func listFlags(name string, f *store.Filter) *flag.FlagSet {
 	flags := flag.NewFlagSet("olifant "+name, flag.ContinueOnError)
 	flags.IntVar(&f.Limit, "n", defaultLimit, "how many runs to list")
 	flags.StringVar(&f.Target, "target", "", "only list runs on this target")
-	flags.BoolVar(&f.IncludeCatalog, "all", false, "include queries that name pg_catalog, such as psql's own")
+	flags.BoolVar(&f.IncludeCatalog, "all", false, "include psql's own pg_catalog queries and SETs of the timeout and read-only settings")
 	return flags
 }
 
@@ -54,8 +54,33 @@ func runHistory(ctx context.Context, args []string, out io.Writer) error {
 		if _, err := fmt.Fprintf(out, "%s\n\n", run.SQL); err != nil {
 			return err
 		}
-		return printRuns(out, runs)
+		return printRuns(out, runs, valuesColumn(run))
 	})
+}
+
+type column struct {
+	header string
+	cell   func(store.Run) string
+}
+
+const (
+	valuesSame    = "same"
+	valuesDiffer  = "differ"
+	valuesUnknown = "-"
+)
+
+func compareValues(a, b store.Run) string {
+	switch {
+	case !a.ValuesHash.Valid || !b.ValuesHash.Valid:
+		return valuesUnknown
+	case a.ValuesHash == b.ValuesHash:
+		return valuesSame
+	}
+	return valuesDiffer
+}
+
+func valuesColumn(run store.Run) column {
+	return column{"VALUES", func(r store.Run) string { return compareValues(run, r) }}
 }
 
 func runShow(ctx context.Context, args []string, out io.Writer) error {
@@ -83,20 +108,35 @@ func getRun(ctx context.Context, s *store.Store, args []string) (store.Run, erro
 	return s.Get(ctx, id)
 }
 
-func printRuns(out io.Writer, runs []store.Run) error {
+const sameNoteAsAbove = `"`
+
+// The note goes last because tabwriter does not pad for text after a line's final tab.
+func printRuns(out io.Writer, runs []store.Run, extra ...column) error {
 	if len(runs) == 0 {
 		_, err := fmt.Fprintln(out, "No runs found.")
 		return err
 	}
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	_, _ = fmt.Fprintln(w, "ID\tWHEN\tTARGET\tBY\tKIND\tTIME\tROWS\tSQL")
-	for _, r := range runs {
+	_, _ = fmt.Fprint(w, "ID\tWHEN\tTARGET\tBY\tKIND\tTIME\tROWS\t")
+	for _, c := range extra {
+		_, _ = fmt.Fprint(w, c.header, "\t")
+	}
+	_, _ = fmt.Fprintln(w, "SQL\tNOTE")
+	for i, r := range runs {
 		rows := "-"
 		if r.Rows.Valid {
 			rows = strconv.FormatInt(r.Rows.Int64, 10)
 		}
-		_, _ = fmt.Fprintf(w, "%d\t%s\t%s/%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, formatTime(r.StartedAt), r.Target, r.Database,
-			r.Source, r.Kind, formatOutcome(r), rows, preview(r))
+		_, _ = fmt.Fprintf(w, "%d\t%s\t%s/%s\t%s\t%s\t%s\t%s\t", r.ID, formatTime(r.StartedAt), r.Target, r.Database,
+			r.Source, r.Kind, formatOutcome(r), rows)
+		for _, c := range extra {
+			_, _ = fmt.Fprint(w, c.cell(r), "\t")
+		}
+		note := strings.Join(strings.Fields(r.Note), " ")
+		if i > 0 && note != "" && r.Note == runs[i-1].Note {
+			note = sameNoteAsAbove
+		}
+		_, _ = fmt.Fprintln(w, strings.TrimRight(preview(r)+"\t"+note, "\t"))
 	}
 	return w.Flush()
 }
@@ -133,9 +173,6 @@ const previewLength = 80
 
 func preview(r store.Run) string {
 	text := strings.Join(strings.Fields(r.SQL), " ")
-	if r.Note != "" {
-		text = "[" + r.Note + "] " + text
-	}
 	if runes := []rune(text); len(runes) > previewLength {
 		return string(runes[:previewLength-3]) + "..."
 	}

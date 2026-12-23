@@ -31,6 +31,8 @@ type Run struct {
 	ErrorCode    string
 	ErrorMessage string
 	Note         string
+	// ValuesHash is null for runs saved before olifant hashed values.
+	ValuesHash sql.NullString
 }
 
 func (r Run) Failed() bool { return r.ErrorCode != "" || r.ErrorMessage != "" }
@@ -62,15 +64,18 @@ type Store struct{ db *sql.DB }
 func New(db *sql.DB) *Store { return &Store{db: db} }
 
 const columns = `id, started_at_ms, target, database_name, user_name, source, fingerprint, kind, sql_text,
-	keeps_values, read_only, is_catalog, duration_ms, execution_ms, row_count, plan, error_code, error_message, note`
+	keeps_values, read_only, is_catalog, duration_ms, execution_ms, row_count, plan, error_code, error_message, note,
+	values_hash`
 
 func (s *Store) Save(ctx context.Context, r Run) (int64, error) {
 	res, err := s.db.ExecContext(ctx, `
 		INSERT INTO queries (started_at_ms, target, database_name, user_name, source, fingerprint, kind, sql_text,
-			keeps_values, read_only, is_catalog, duration_ms, execution_ms, row_count, plan, error_code, error_message, note)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			keeps_values, read_only, is_catalog, duration_ms, execution_ms, row_count, plan, error_code, error_message, note,
+			values_hash)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.StartedAt.UnixMilli(), r.Target, r.Database, r.User, r.Source, r.Fingerprint, string(r.Kind), r.SQL,
-		r.KeepsValues, r.ReadOnly, r.Catalog, r.DurationMS, r.ExecutionMS, r.Rows, r.Plan, r.ErrorCode, r.ErrorMessage, r.Note)
+		r.KeepsValues, r.ReadOnly, r.Catalog, r.DurationMS, r.ExecutionMS, r.Rows, r.Plan, r.ErrorCode, r.ErrorMessage, r.Note,
+		r.ValuesHash)
 	if err != nil {
 		return 0, err
 	}
@@ -152,7 +157,7 @@ func (s *Store) query(ctx context.Context, clause string, args ...any) ([]Run, e
 		var started int64
 		if err := rows.Scan(&r.ID, &started, &r.Target, &r.Database, &r.User, &r.Source, &r.Fingerprint, &r.Kind, &r.SQL,
 			&r.KeepsValues, &r.ReadOnly, &r.Catalog, &r.DurationMS, &r.ExecutionMS, &r.Rows, &r.Plan,
-			&r.ErrorCode, &r.ErrorMessage, &r.Note); err != nil {
+			&r.ErrorCode, &r.ErrorMessage, &r.Note, &r.ValuesHash); err != nil {
 			return nil, err
 		}
 		r.StartedAt = time.UnixMilli(started)
