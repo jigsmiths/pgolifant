@@ -106,12 +106,13 @@ Before tuning a query, run `olifant search <words>` and `olifant history <id>` t
 Add `--note` to every run. olifant masks the values, so the note is the only record of them. Put in it the
 org or tenant, any other value that changes the result, and what you changed since the last attempt, such as
 `--note "org 1234, 30 days, after index on created_at"`.
-Don't `SET statement_timeout` or `default_transaction_read_only`. olifant sets both; use `--timeout` to change one.
+Don't `SET statement_timeout` or `default_transaction_read_only`. olifant sets both. Use `--timeout` to change
+the timeout.
 ```
 
 Search matches notes, so `olifant search "org 1234"` finds the runs for one org. olifant compares runs with
-different values as the same query and says so, so check the note of the earlier run before you trust the
-comparison.
+different values as the same query. It marks that comparison `different values`, so check the note of the
+earlier run before you trust it.
 
 `olifant psql` also refuses to run without a note when Claude Code started it, which covers scripts.
 
