@@ -359,11 +359,15 @@ func TestPlanIsSavedAndCompared(t *testing.T) {
 		!strings.Contains(r.Plan, "(relname = ?::name)") || !strings.Contains(r.Plan, "cost=") {
 		t.Errorf("got %+v", r)
 	}
-	if r := explain("other"); !strings.Contains(r.stderr, "olifant: run 2 took") || !strings.Contains(r.stderr, "(run 1,") {
+	if r := explain("other"); !strings.Contains(r.stderr, "olifant: run 2 took") || !strings.Contains(r.stderr, "(run 1,") ||
+		!strings.Contains(r.stderr, ", different values)") {
+		t.Errorf("stderr = %q", r.stderr)
+	}
+	if r := explain("other"); !strings.Contains(r.stderr, "(run 2,") || strings.Contains(r.stderr, "different values") {
 		t.Errorf("stderr = %q", r.stderr)
 	}
 
-	if out := s.mustOlifant("history", "1").stdout; strings.Count(out, "  analyze  ") != 2 {
+	if out := s.mustOlifant("history", "1").stdout; strings.Count(out, "  analyze  ") != 3 || strings.Count(out, "  differ  ") != 2 {
 		t.Errorf("history:\n%s", out)
 	}
 	if out := s.mustOlifant("search", "relname").stdout; !strings.Contains(out, "pg_class") {

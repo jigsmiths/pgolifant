@@ -56,6 +56,20 @@ func Fingerprint(s string) (string, Kind) {
 	return hex.EncodeToString(sum[:8]), kind
 }
 
+func ValuesHash(s string) string {
+	_, tokens := splitExplain(significant(s))
+	hash := sha256.New()
+	for _, t := range tokens {
+		if t.kind == literal {
+			hash.Write([]byte(t.text))
+			hash.Write([]byte{0})
+		}
+	}
+	return hex.EncodeToString(hash.Sum(nil)[:valuesHashBytes])
+}
+
+const valuesHashBytes = 4
+
 func significant(s string) []token {
 	var out []token
 	for s != "" {

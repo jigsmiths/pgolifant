@@ -58,6 +58,27 @@ func TestFingerprintIgnoresValuesAndLayout(t *testing.T) {
 	}
 }
 
+func TestValuesHash(t *testing.T) {
+	want := ValuesHash(`SELECT * FROM t WHERE name = 'a' LIMIT 100 OFFSET 0`)
+	for _, same := range []string{
+		"select *\n  from t where name='a' limit 100 offset 0;",
+		`explain (analyze, buffers) SELECT * FROM t WHERE name = 'a' LIMIT 100 OFFSET 0 -- 5`,
+	} {
+		if got := ValuesHash(same); got != want {
+			t.Errorf("ValuesHash(%q) differs", same)
+		}
+	}
+	for _, other := range []string{
+		`SELECT * FROM t WHERE name = 'a' LIMIT 100 OFFSET 1000`,
+		`SELECT * FROM t WHERE name = 'b' LIMIT 100 OFFSET 0`,
+		`SELECT * FROM t WHERE name = 'a1' LIMIT 00 OFFSET 0`,
+	} {
+		if got := ValuesHash(other); got == want {
+			t.Errorf("ValuesHash(%q) is the same", other)
+		}
+	}
+}
+
 func TestFingerprintKeepsValueCountsOutsideInLists(t *testing.T) {
 	for _, pair := range [][2]string{
 		{`select 1`, `select 1, 2`},
