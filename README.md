@@ -38,11 +38,38 @@ olifant history                # the latest runs
 olifant history 12             # every run of the same query as run 12
 olifant search orders index    # runs whose SQL or note has all these words
 olifant show 12                # the SQL and plan of run 12
+olifant diff 9 12              # what changed between runs 9 and 12
+olifant diff 12                # run 12 against the run of the same query before it
 ```
 
 `olifant history 12` has a `VALUES` column that says whether each run had the `same` values as run 12 or they
 `differ`. The lists leave out psql's own `pg_catalog` queries and any `SET` of `statement_timeout` or
 `default_transaction_read_only = on`, which olifant already sets. Add `--all` to see them.
+
+`olifant diff` puts two runs side by side and then shows how the plan changed:
+
+```
+          run 9                   run 12
+when      2026-12-22 16:40        2026-12-23 09:15
+target    prod-assets/assets      prod-assets/assets
+time      2.31 s                  85 ms  27x faster
+buffers   51200 hit, 9800 read    412 hit, 0 read
+read I/O  1.90 s                  -
+filtered  480000 rows             35 rows
+values    same
+
+ Limit
+-  ->  Seq Scan on orders o
++  ->  Index Scan using ix_orders_created_at on orders o
++        Index Cond: (created_at >= ?::timestamp with time zone)
+         Filter: (state = ?::text)
+```
+
+The time of a run depends on what was in the cache. Compare `buffers` and `filtered` before you trust `time`.
+Both rows need `EXPLAIN (ANALYZE, BUFFERS)`. `filtered` adds up the `Rows Removed by Filter` lines as printed.
+PostgreSQL prints an average per loop for a node that ran in a loop. The plan diff leaves out costs, timings and
+counts, so it marks a line with `-` or `+` only when its node, index or condition changed. olifant compares a
+JSON plan line by line, numbers included.
 
 | Option | Meaning |
 | --- | --- |

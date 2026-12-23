@@ -23,6 +23,7 @@ Usage:
   olifant history [-n N] ID                       list every run of the same query as run ID
   olifant search [-n N] [--target T] WORDS        find runs by their SQL or note
   olifant show ID                                 print a run's SQL and plan
+  olifant diff ID [ID]                            compare two runs, or a run with the one before it
   olifant hook                                    Claude Code PreToolUse hook
   olifant version
 
@@ -67,6 +68,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return runSearch(ctx, rest, out)
 	case "show":
 		return runShow(ctx, rest, out)
+	case "diff":
+		return runDiff(ctx, rest, out)
 	case "hook":
 		return runHook(os.Stdin, out)
 	case "version", "--version":
