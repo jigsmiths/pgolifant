@@ -456,7 +456,8 @@ func TestClaudeMustAddANote(t *testing.T) {
 
 func TestCtrlCCancelsTheQuery(t *testing.T) {
 	s := newSession(t)
-	cmd := exec.Command(server.olifant, "psql", "-c", "select pg_sleep(30)")
+	const query = "select pg_sleep(30) as only_in_ctrl_c_test"
+	cmd := exec.Command(server.olifant, "psql", "-c", query)
 	cmd.Env = s.env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stderr bytes.Buffer
@@ -465,7 +466,7 @@ func TestCtrlCCancelsTheQuery(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	const running = "select count(*) from pg_stat_activity where query = 'select pg_sleep(30)' and state = 'active'"
+	const running = "select count(*) from pg_stat_activity where query = '" + query + "' and state = 'active'"
 	deadline := time.Now().Add(20 * time.Second)
 	for s.exec(server.psql, "-XAtc", running).stdout != "1\n" {
 		if time.Now().After(deadline) {
