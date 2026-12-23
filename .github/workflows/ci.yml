@@ -13,6 +13,5 @@ jobs:
   go:
     uses: jigsmiths/.github/.github/workflows/go.yml@main
     with:
-      os: '["ubuntu-latest", "macos-latest"]'
       race: true
       test-timeout: 5m
