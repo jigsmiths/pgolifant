@@ -36,8 +36,6 @@ homebrew_casks:
     description: "Run psql and remember every query, plan and timing"
     license: "MIT"
     custom_block: |
-      auto_updates true
-
       postflight_steps do
         run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/olifant"]
       end
