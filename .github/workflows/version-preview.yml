@@ -1,0 +1,18 @@
+name: Version Preview
+
+on:
+  pull_request:
+    branches: ["main"]
+    types: [opened, synchronize, reopened, edited] # edited: the PR title drives squash merges
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+    branches: ["main"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    uses: jigsmiths/.github/.github/workflows/version-preview.yml@main

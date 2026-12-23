@@ -1,0 +1,59 @@
+version: 2
+
+project_name: pgolifant
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - main: ./cmd/olifant
+    binary: olifant
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+
+homebrew_casks:
+  - binaries: [olifant]
+    repository:
+      owner: jigsmiths
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    homepage: "https://github.com/jigsmiths/pgolifant"
+    description: "Run psql and remember every query, plan and timing"
+    license: "MIT"
+    custom_block: |
+      auto_updates true
+
+      postflight_steps do
+        run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/olifant"]
+      end
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  github:
+    owner: jigsmiths
+    name: pgolifant
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
