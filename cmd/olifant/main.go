@@ -15,7 +15,7 @@ import (
 
 var version = "dev"
 
-const usage = `olifant runs psql and remembers every query, plan and timing.
+const usage = `olifant runs psql and saves every query, plan and timing.
 
 Usage:
   olifant psql [olifant options] [psql options]   run psql through olifant

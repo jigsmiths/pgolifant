@@ -1,6 +1,6 @@
 # pgolifant
 
-`olifant` runs `psql` for you and remembers every query: its SQL, plan, timing and error. The next time the same
+`olifant` runs `psql` for you and saves every query: its SQL, plan, timing and error. The next time the same
 query runs, it shows how long it took before. It is made for tuning slow queries over many sessions, by you or by
 Claude Code.
 
@@ -139,18 +139,17 @@ the timeout.
 
 Search matches notes, so `olifant search "org 1234"` finds the runs for one org. olifant compares runs with
 different values as the same query. It marks that comparison `different values`, so check the note of the
-earlier run before you trust it.
-
-`olifant psql` also refuses to run without a note when Claude Code started it, which covers scripts.
+earlier run before you trust the comparison.
 
 The hook reads the command line only. It cannot see a script that starts `psql` itself, so make such a script
-call `olifant psql`.
+call `olifant psql`. When Claude Code started it, `olifant psql` stops with an error if it has no note, in a
+script too.
 
 ## How it works
 
 1. olifant works out where `psql` would connect, from the arguments, service file, environment and password file.
 2. It listens on `127.0.0.1` and connects to the server with your TLS settings.
-3. It starts the real `psql`, pointed at that proxy. Output is exactly `psql`'s.
+3. It starts the real `psql`, pointed at that proxy. The output is `psql`'s own.
 4. The proxy matches each statement to its result and saves it to SQLite.
 
 ## Limits
