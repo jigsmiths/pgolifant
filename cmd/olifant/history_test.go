@@ -32,6 +32,23 @@ func TestListShowsEachNoteInFullOnce(t *testing.T) {
 	}
 }
 
+func TestNotesLineUpAroundARunWithoutOne(t *testing.T) {
+	var out strings.Builder
+	err := printRuns(&out, []store.Run{
+		{ID: 3, SQL: "select a_long_column_name", Note: "first"},
+		{ID: 2, SQL: "select b"},
+		{ID: 1, SQL: "select c", Note: "last"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(out.String(), "\n")
+	want := strings.Index(lines[0], "NOTE")
+	if first, last := strings.Index(lines[1], "first"), strings.Index(lines[3], "last"); first != want || last != want {
+		t.Errorf("notes start at %d and %d, want %d:\n%s", first, last, want, out.String())
+	}
+}
+
 func TestHistoryOfOneQueryMarksOtherValues(t *testing.T) {
 	hash := func(s string) sql.NullString { return sql.NullString{String: s, Valid: true} }
 	run := store.Run{ID: 3, ValuesHash: hash("a")}

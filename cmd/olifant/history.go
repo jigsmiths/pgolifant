@@ -64,15 +64,15 @@ type column struct {
 }
 
 const (
-	valuesSame    = "same"
-	valuesDiffer  = "differ"
-	valuesUnknown = "-"
+	valuesSame        = "same"
+	valuesDiffer      = "differ"
+	valuesNotRecorded = "-"
 )
 
 func compareValues(a, b store.Run) string {
 	switch {
 	case !a.ValuesHash.Valid || !b.ValuesHash.Valid:
-		return valuesUnknown
+		return valuesNotRecorded
 	case a.ValuesHash == b.ValuesHash:
 		return valuesSame
 	}
@@ -136,7 +136,7 @@ func printRuns(out io.Writer, runs []store.Run, extra ...column) error {
 		if i > 0 && note != "" && r.Note == runs[i-1].Note {
 			note = sameNoteAsAbove
 		}
-		_, _ = fmt.Fprintln(w, strings.TrimRight(preview(r)+"\t"+note, "\t"))
+		_, _ = fmt.Fprintf(w, "%s\t%s\n", preview(r), note)
 	}
 	return w.Flush()
 }

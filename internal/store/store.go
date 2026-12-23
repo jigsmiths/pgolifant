@@ -31,8 +31,7 @@ type Run struct {
 	ErrorCode    string
 	ErrorMessage string
 	Note         string
-	// ValuesHash is null for runs saved before olifant hashed values.
-	ValuesHash sql.NullString
+	ValuesHash   sql.NullString
 }
 
 func (r Run) Failed() bool { return r.ErrorCode != "" || r.ErrorMessage != "" }
